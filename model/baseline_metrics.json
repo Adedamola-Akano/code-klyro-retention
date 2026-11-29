@@ -1,0 +1,41 @@
+{
+  "valid": {
+    "ROC-AUC": 0.7917,
+    "PR-AUC": 0.5747,
+    "accuracy@0.5": 0.8759,
+    "precision@0.5": 0.8062,
+    "recall@0.5": 0.3182,
+    "precision@top5%": 0.8543,
+    "recall@top5%": 0.2609,
+    "precision@top10%": 0.694,
+    "recall@top10%": 0.424,
+    "ROC-AUC (learners <=14 days silent)": 0.7437,
+    "PR-AUC (learners <=14 days silent)": 0.4404
+  },
+  "test": {
+    "ROC-AUC": 0.7859,
+    "PR-AUC": 0.5437,
+    "accuracy@0.5": 0.8818,
+    "precision@0.5": 0.7789,
+    "recall@0.5": 0.3164,
+    "precision@top5%": 0.8145,
+    "recall@top5%": 0.2663,
+    "precision@top10%": 0.642,
+    "recall@top10%": 0.4199,
+    "ROC-AUC (learners <=14 days silent)": 0.7395,
+    "PR-AUC (learners <=14 days silent)": 0.4166
+  },
+  "rule_only_test": {
+    "ROC-AUC": 0.6916,
+    "PR-AUC": 0.3442,
+    "accuracy@0.5": 0.8203,
+    "precision@0.5": 0.4083,
+    "recall@0.5": 0.3903,
+    "precision@top5%": 0.5814,
+    "recall@top5%": 0.1901,
+    "precision@top10%": 0.4781,
+    "recall@top10%": 0.3127,
+    "ROC-AUC (learners <=14 days silent)": 0.623,
+    "PR-AUC (learners <=14 days silent)": 0.2045
+  }
+}

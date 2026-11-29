@@ -1,0 +1,70 @@
+{
+  "time_split": {
+    "ROC-AUC": 0.8532,
+    "PR-AUC": 0.6989,
+    "accuracy@0.5": 0.9074,
+    "precision@0.5": 0.8571,
+    "recall@0.5": 0.4696,
+    "precision@top5%": 0.9777,
+    "recall@top5%": 0.3212,
+    "precision@top10%": 0.79,
+    "recall@top10%": 0.5191,
+    "ROC-AUC (learners <=14 days silent)": 0.8175,
+    "PR-AUC (learners <=14 days silent)": 0.5855
+  },
+  "original_same_rows": {
+    "ROC-AUC": 0.8603,
+    "PR-AUC": 0.7131,
+    "accuracy@0.5": 0.9118,
+    "precision@0.5": 0.8877,
+    "recall@0.5": 0.4812,
+    "precision@top5%": 0.9926,
+    "recall@top5%": 0.3261,
+    "precision@top10%": 0.8045,
+    "recall@top10%": 0.5286,
+    "ROC-AUC (learners <=14 days silent)": 0.8247,
+    "PR-AUC (learners <=14 days silent)": 0.6019
+  },
+  "bands": [
+    {
+      "band": "0-3 days",
+      "rows": 25705,
+      "dropout rate": 0.087,
+      "ROC-AUC": 0.72,
+      "PR-AUC": 0.303,
+      "precision top10% in band": 0.274
+    },
+    {
+      "band": "4-7 days",
+      "rows": 19588,
+      "dropout rate": 0.115,
+      "ROC-AUC": 0.797,
+      "PR-AUC": 0.496,
+      "precision top10% in band": 0.496
+    },
+    {
+      "band": "8-14 days",
+      "rows": 12233,
+      "dropout rate": 0.221,
+      "ROC-AUC": 0.918,
+      "PR-AUC": 0.853,
+      "precision top10% in band": 0.988
+    },
+    {
+      "band": "15-21 days",
+      "rows": 3715,
+      "dropout rate": 0.588,
+      "ROC-AUC": 0.971,
+      "PR-AUC": 0.982,
+      "precision top10% in band": 1.0
+    },
+    {
+      "band": "21+ days",
+      "rows": 212,
+      "dropout rate": 0.042,
+      "ROC-AUC": 0.516,
+      "PR-AUC": 0.152,
+      "precision top10% in band": 0.048
+    }
+  ]
+}

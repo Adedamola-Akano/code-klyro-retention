@@ -1,0 +1,18 @@
+# Raw source data: too large for GitHub (Learner_Activity.json is ~280 MB) and holds fictional names/emails
+data/raw/
+data/clean/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets (never commit these)
+.env
+.streamlit/secrets.toml
+
+# OS and editor files
+.DS_Store
+Thumbs.db

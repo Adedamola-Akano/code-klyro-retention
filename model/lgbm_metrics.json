@@ -1,0 +1,28 @@
+{
+  "valid": {
+    "ROC-AUC": 0.8586,
+    "PR-AUC": 0.7264,
+    "accuracy@0.5": 0.907,
+    "precision@0.5": 0.8941,
+    "recall@0.5": 0.4901,
+    "precision@top5%": 0.9927,
+    "recall@top5%": 0.3032,
+    "precision@top10%": 0.8499,
+    "recall@top10%": 0.5192,
+    "ROC-AUC (learners <=14 days silent)": 0.8215,
+    "PR-AUC (learners <=14 days silent)": 0.6109
+  },
+  "test": {
+    "ROC-AUC": 0.8567,
+    "PR-AUC": 0.7141,
+    "accuracy@0.5": 0.9115,
+    "precision@0.5": 0.8853,
+    "recall@0.5": 0.4841,
+    "precision@top5%": 0.9899,
+    "recall@top5%": 0.3237,
+    "precision@top10%": 0.8073,
+    "recall@top10%": 0.528,
+    "ROC-AUC (learners <=14 days silent)": 0.8198,
+    "PR-AUC (learners <=14 days silent)": 0.5987
+  }
+}

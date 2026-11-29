@@ -1,0 +1,23 @@
+{
+  "learners_channel_levels": 7,
+  "activity_after_snapshot_dropped": 0,
+  "activity_duplicates_dropped": 10914,
+  "activity_duration_capped": 5315,
+  "progress_time_spent_capped": 429,
+  "rows_learners": 52843,
+  "rows_enrollments": 54864,
+  "rows_activity": 1819739,
+  "rows_progress": 251656,
+  "rows_assessments": 148740,
+  "rows_sessions": 88704,
+  "rows_modules": 22,
+  "rows_pathways": 3,
+  "rows_cohorts": 129,
+  "rows_organizations": 110,
+  "rows_mentors": 100,
+  "enroll_status": {
+    "active": 21721,
+    "dropped": 19125,
+    "completed": 14018
+  }
+}

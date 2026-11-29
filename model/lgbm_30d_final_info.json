@@ -1,0 +1,25 @@
+{
+  "params": {
+    "num_leaves": 63,
+    "min_child_samples": 100,
+    "colsample_bytree": 0.8,
+    "subsample": 0.8,
+    "reg_lambda": 1.0
+  },
+  "tuned": false,
+  "trees": 557,
+  "valid_pr_auc": 0.7264,
+  "test": {
+    "ROC-AUC": 0.8567,
+    "PR-AUC": 0.7141,
+    "accuracy@0.5": 0.9115,
+    "precision@0.5": 0.8853,
+    "recall@0.5": 0.4841,
+    "precision@top5%": 0.9899,
+    "recall@top5%": 0.3237,
+    "precision@top10%": 0.8073,
+    "recall@top10%": 0.528,
+    "ROC-AUC (learners <=14 days silent)": 0.8198,
+    "PR-AUC (learners <=14 days silent)": 0.5987
+  }
+}
