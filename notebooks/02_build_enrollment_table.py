@@ -25,7 +25,8 @@ def main(proc):
     cohorts = pd.read_parquet(proc / "cohorts.parquet")
     orgs = pd.read_parquet(proc / "organizations.parquet")
 
-    # 1) Rebuild activity summary per learner AND pathway (the stored last_activity_date is unreliable)
+    # 1) Rebuild activity summary per learner AND pathway from the activity records
+    #    (the stored last_activity_date is the FINAL value, so it would leak the future for earlier snapshots)
     act = (activity.groupby(["learner_id", "pathway_id"])
            .agg(first_activity=("ts", "min"),
                 last_activity=("ts", "max"),
@@ -35,16 +36,13 @@ def main(proc):
     df = enroll.merge(act, on=["learner_id", "pathway_id"], how="left")
 
     # 2) Learner attributes (name/email already removed in Step 1)
-    df = df.merge(learners.drop(
-        columns=["org_id", "cohort_id"]), on="learner_id", how="left")
+    df = df.merge(learners.drop(columns=["org_id", "cohort_id"]), on="learner_id", how="left")
     lc = learners[["learner_id", "org_id", "cohort_id"]]
     df = df.merge(lc, on="learner_id", how="left")
 
     # 3) Pathway, cohort and organisation context
-    df = df.merge(pathways[["pathway_id", "pathway_name",
-                  "est_duration_weeks"]], on="pathway_id", how="left")
-    n_mod = modules.groupby("pathway_id").size().rename(
-        "n_modules_in_pathway").reset_index()
+    df = df.merge(pathways[["pathway_id", "pathway_name", "est_duration_weeks"]], on="pathway_id", how="left")
+    n_mod = modules.groupby("pathway_id").size().rename("n_modules_in_pathway").reset_index()
     df = df.merge(n_mod, on="pathway_id", how="left")
     df = df.merge(cohorts[["cohort_id", "start_date", "mentor_ratio"]]
                   .rename(columns={"start_date": "cohort_start_date"}), on="cohort_id", how="left")
@@ -55,8 +53,7 @@ def main(proc):
     df["is_org_learner"] = df.org_id.notna()
     df["never_started"] = df.n_activity_events.isna()
     df["n_activity_events"] = df.n_activity_events.fillna(0).astype(int)
-    df["n_enrollments_for_learner"] = df.groupby(
-        "learner_id").enrollment_id.transform("size")
+    df["n_enrollments_for_learner"] = df.groupby("learner_id").enrollment_id.transform("size")
     df["multi_pathway_learner"] = df.n_enrollments_for_learner > 1
 
     # 5) Outcome timing (used later for leak-free labels)
@@ -66,30 +63,25 @@ def main(proc):
     base = df.last_activity.fillna(df.enrolled_date)
     df["est_dropout_date"] = pd.NaT
     m = df.status == "dropped"
-    df.loc[m, "est_dropout_date"] = base[m] + \
-        pd.Timedelta(days=DROPOUT_GAP_DAYS)
+    df.loc[m, "est_dropout_date"] = base[m] + pd.Timedelta(days=DROPOUT_GAP_DAYS)
     df["outcome_date"] = df.completion_date
     df.loc[m, "outcome_date"] = df.est_dropout_date[m]
-    df["days_since_last_activity_at_snapshot"] = (
-        SNAPSHOT - df.last_activity).dt.days
+    df["days_since_last_activity_at_snapshot"] = (SNAPSHOT - df.last_activity).dt.days
     df["days_enrolled_at_snapshot"] = (SNAPSHOT - df.enrolled_date).dt.days
 
     # 6) Checks
     print("rows:", len(df), "| unique enrollment_id:", df.enrollment_id.nunique())
     print("never started:", int(df.never_started.sum()))
     print("\nstatus counts:\n", df.status.value_counts().to_string())
-    print("\nnever_started by status:\n",
-          df[df.never_started].status.value_counts().to_string())
+    print("\nnever_started by status:\n", df[df.never_started].status.value_counts().to_string())
     pre = (df.first_activity < df.enrolled_date).sum()
     print("\nenrollments whose first activity is before enrolled_date:", int(pre))
     late = ((df.status == "dropped") & (df.est_dropout_date > SNAPSHOT)).sum()
     print("dropped with estimated dropout date after snapshot:", int(late))
-    print("\ndropout rate by pathway:\n", df.groupby(
-        "pathway_name").dropout_flag.mean().round(3).to_string())
+    print("\ndropout rate by pathway:\n", df.groupby("pathway_name").dropout_flag.mean().round(3).to_string())
 
     df.to_parquet(proc / "enrollment_base.parquet", index=False)
-    print("\nsaved:", proc / "enrollment_base.parquet",
-          "| columns:", df.shape[1])
+    print("\nsaved:", proc / "enrollment_base.parquet", "| columns:", df.shape[1])
 
 
 if __name__ == "__main__":
