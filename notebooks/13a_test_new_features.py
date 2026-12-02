@@ -30,16 +30,13 @@ import pandas as pd
 import lightgbm as lgb
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-spec = importlib.util.spec_from_file_location(
-    "m04b", Path(__file__).with_name("04b_train_lightgbm.py"))
+spec = importlib.util.spec_from_file_location("m04b", Path(__file__).with_name("04b_train_lightgbm.py"))
 m04b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m04b)
 
 MIN_GAIN = 0.002
-PROJ_ACTIVITY = ["proj_submissions",
-                 "proj_resubmissions", "days_since_last_project"]
-PROJ_REVIEWS = ["proj_avg_rubric",
-                "proj_last_rubric", "proj_revision_requests"]
+PROJ_ACTIVITY = ["proj_submissions", "proj_resubmissions", "days_since_last_project"]
+PROJ_REVIEWS = ["proj_avg_rubric", "proj_last_rubric", "proj_revision_requests"]
 ONBOARDING = ["onb_tasks_done_share", "onb_overdue_tasks", "onb_mean_delay_days", "onb_live", "onb_days_since_golive",
               "onb_golive_delay_days", "onb_welcome_delay_days", "onb_sso_delay_days"]
 
@@ -69,10 +66,8 @@ def onboarding_feats(O, S):
     out["onb_live"] = gl.done.astype(float)
     out["onb_days_since_golive"] = (S - gl.actual_end).dt.days.where(gl.done)
     out["onb_golive_delay_days"] = gl.delay
-    out["onb_welcome_delay_days"] = O[O.task_name ==
-                                      "Learner welcome communications"].set_index("org_id").delay
-    out["onb_sso_delay_days"] = O[O.task_name ==
-                                  "Configure access and single sign-on"].set_index("org_id").delay
+    out["onb_welcome_delay_days"] = O[O.task_name == "Learner welcome communications"].set_index("org_id").delay
+    out["onb_sso_delay_days"] = O[O.task_name == "Configure access and single sign-on"].set_index("org_id").delay
     return out.reset_index()
 
 
@@ -89,10 +84,11 @@ def metrics(y, p, recency):
 def main(proc, raw, model_dir):
     proc, raw, model_dir = Path(proc), Path(raw), Path(model_dir)
     f = pd.read_parquet(proc / "features_30d.parquet")
-    base = pd.read_parquet(
-        proc / "enrollment_base.parquet")[["enrollment_id", "org_id"]]
-    mods = pd.read_parquet(
-        proc / "modules.parquet")[["module_id", "pathway_id"]]
+    if "proj_submissions" in f.columns:
+        raise SystemExit("features_30d already contains the project inputs (version 1.1 adopted). This test compares "
+                         "against the version 1.0 inputs, so it is a record of the decision and is not meant to be re-run.")
+    base = pd.read_parquet(proc / "enrollment_base.parquet")[["enrollment_id", "org_id"]]
+    mods = pd.read_parquet(proc / "modules.parquet")[["module_id", "pathway_id"]]
     meta = json.load(open(model_dir / "lgbm_30d_meta.json"))
     cats, feats = meta["categories"], meta["features"]
 
@@ -105,12 +101,10 @@ def main(proc, raw, model_dir):
         O[c] = pd.to_datetime(O[c])
 
     # ---------------- build the new columns for every snapshot date ----------------
-    key = f[["enrollment_id", "learner_id", "pathway_id", "snapshot_date"]].merge(
-        base, on="enrollment_id", how="left")
+    key = f[["enrollment_id", "learner_id", "pathway_id", "snapshot_date"]].merge(base, on="enrollment_id", how="left")
     parts = []
     for S, rows in key.groupby("snapshot_date"):
-        r = rows.merge(project_feats(P, S), on=[
-                       "learner_id", "pathway_id"], how="left")
+        r = rows.merge(project_feats(P, S), on=["learner_id", "pathway_id"], how="left")
         r = r.merge(onboarding_feats(O, S), on="org_id", how="left")
         parts.append(r)
         print("built", S.date(), len(r), flush=True)
@@ -118,15 +112,12 @@ def main(proc, raw, model_dir):
     for c in ["proj_submissions", "proj_resubmissions", "proj_revision_requests"]:
         extra[c] = extra[c].fillna(0)
     new_cols = PROJ_ACTIVITY + PROJ_REVIEWS + ONBOARDING
-    extra[["enrollment_id", "snapshot_date"] +
-          new_cols].to_parquet(proc / "features_extra_30d.parquet", index=False)
+    extra[["enrollment_id", "snapshot_date"] + new_cols].to_parquet(proc / "features_extra_30d.parquet", index=False)
 
     # ---------------- training rows ----------------
-    tr = f[~f.is_scoring].merge(extra[["enrollment_id", "snapshot_date"] +
-                                new_cols], on=["enrollment_id", "snapshot_date"], how="left")
+    tr = f[~f.is_scoring].merge(extra[["enrollment_id", "snapshot_date"] + new_cols], on=["enrollment_id", "snapshot_date"], how="left")
     tr["y"] = tr.dropout_30d.astype(int)
-    tr = tr.merge(pd.read_parquet(proc / "learner_split.parquet"),
-                  on="learner_id", how="left")
+    tr = tr.merge(pd.read_parquet(proc / "learner_split.parquet"), on="learner_id", how="left")
     tr["is_org"] = tr.is_org_learner
 
     print("\ncoverage of new inputs in training rows: projects submitted by %.1f%% | organisation learners %.1f%%"
@@ -135,10 +126,8 @@ def main(proc, raw, model_dir):
     # ---------------- quick direction check (dropout rate by group) ----------------
     print("\n=== DIRECTION CHECK (30-day dropout rate) ===")
     has = tr[tr.proj_submissions > 0]
-    rs = pd.cut(has.proj_resubmissions,
-                [-1, 0, 1, 100], labels=["0", "1", "2+"])
-    print("by resubmissions (learners with a project):\n", has.groupby(
-        rs, observed=True).y.agg(rows="size", rate=lambda x: round(x.mean(), 3)).to_string())
+    rs = pd.cut(has.proj_resubmissions, [-1, 0, 1, 100], labels=["0", "1", "2+"])
+    print("by resubmissions (learners with a project):\n", has.groupby(rs, observed=True).y.agg(rows="size", rate=lambda x: round(x.mean(), 3)).to_string())
     org = tr[tr.is_org & tr.onb_mean_delay_days.notna()]
     q = pd.qcut(org.onb_mean_delay_days, 4, duplicates="drop")
     print("\nby client's mean onboarding delay so far (organisation learners, quartiles):\n",
@@ -150,8 +139,7 @@ def main(proc, raw, model_dir):
     # ---------------- compare candidate input sets ----------------
     drop = ["y", "split", "is_org"]
     X, _ = m04b.prepare(tr.drop(columns=drop), cats)
-    mtr, mva, mte = (tr.split == "train").values, (tr.split ==
-                                                   "valid").values, (tr.split == "test").values
+    mtr, mva, mte = (tr.split == "train").values, (tr.split == "valid").values, (tr.split == "test").values
     y = tr.y
     sets = {"current inputs": feats,
             "+ project activity": feats + PROJ_ACTIVITY,
@@ -166,13 +154,10 @@ def main(proc, raw, model_dir):
         m.fit(X.loc[mtr, cols], y[mtr], eval_set=[(X.loc[mva, cols], y[mva])], eval_metric="average_precision",
               callbacks=[lgb.early_stopping(100, first_metric_only=True, verbose=False)])
         val = m.best_score_["valid_0"]["average_precision"]
-        te = metrics(y[mte], m.predict_proba(X.loc[mte, cols])[
-                     :, 1], tr.loc[mte, "days_since_last_activity"])
-        results[name] = {"valid PR-AUC": val,
-                         "trees": int(m.best_iteration_), **te}
+        te = metrics(y[mte], m.predict_proba(X.loc[mte, cols])[:, 1], tr.loc[mte, "days_since_last_activity"])
+        results[name] = {"valid PR-AUC": val, "trees": int(m.best_iteration_), **te}
         models[name] = (m, cols)
-        print(
-            f"done: {name:34s} valid PR-AUC {val:.4f} | test PR-AUC {te['PR-AUC']:.4f}", flush=True)
+        print(f"done: {name:34s} valid PR-AUC {val:.4f} | test PR-AUC {te['PR-AUC']:.4f}", flush=True)
 
     base_val = results["current inputs"]["valid PR-AUC"]
     table = pd.DataFrame(results).T
@@ -182,8 +167,7 @@ def main(proc, raw, model_dir):
     pd.set_option("display.width", 250, "display.max_columns", 20)
     print("\n=== CANDIDATE INPUT SETS (validation decides; test shown for the record) ===")
     print(table.round(4).to_string())
-    print(
-        f"\n(Sanity check: the 'current inputs' validation PR-AUC should equal the earlier tuning run, 0.7264. Here: {base_val:.4f})")
+    print(f"\n(Sanity check: the 'current inputs' validation PR-AUC should equal the earlier tuning run, 0.7264. Here: {base_val:.4f})")
 
     best = table[table.verdict == "IMPROVES"]
     if best.empty:
@@ -193,16 +177,13 @@ def main(proc, raw, model_dir):
         m, cols = models[pick]
         imp = pd.Series(m.booster_.feature_importance("gain"), index=cols)
         imp = (100 * imp / imp.sum()).sort_values(ascending=False)
-        print(
-            f"\nDECISION: '{pick}' clears the bar. Share of model gain taken by the new inputs:")
-        print(imp[[c for c in imp.index if c in new_cols]].round(
-            2).head(10).to_string())
+        print(f"\nDECISION: '{pick}' clears the bar. Share of model gain taken by the new inputs:")
+        print(imp[[c for c in imp.index if c in new_cols]].round(2).head(10).to_string())
 
     model_dir.mkdir(exist_ok=True)
     json.dump({k: {a: round(float(b), 4) if not isinstance(b, str) else b for a, b in v.items()} for k, v in table.to_dict("index").items()},
               open(model_dir / "new_feature_test.json", "w"), indent=2)
-    print("\nsaved: model/new_feature_test.json and",
-          proc / "features_extra_30d.parquet")
+    print("\nsaved: model/new_feature_test.json and", proc / "features_extra_30d.parquet")
 
 
 if __name__ == "__main__":

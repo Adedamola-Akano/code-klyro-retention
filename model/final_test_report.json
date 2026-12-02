@@ -1,12 +1,12 @@
 {
   "test learners": 7320,
   "test rows": 61453,
-  "ROC-AUC": 0.8567,
-  "PR-AUC": 0.7141,
-  "Brier score": 0.0731,
+  "ROC-AUC": 0.861,
+  "PR-AUC": 0.7272,
+  "Brier score": 0.0706,
   "Brier score of a no-skill model (always predict the average)": 0.1295,
-  "Priority cut-off score (top 10%)": 0.4001,
-  "precision at top 10%": 0.8074,
-  "recall at top 10%": 0.5282,
-  "lift at the Priority cut (precision / base rate)": 5.2809
+  "Priority cut-off score (top 10%)": 0.403,
+  "precision at top 10%": 0.8285,
+  "recall at top 10%": 0.542,
+  "lift at the Priority cut (precision / base rate)": 5.4193
 }

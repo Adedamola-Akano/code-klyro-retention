@@ -24,8 +24,7 @@ import lightgbm as lgb
 
 
 def load_mod(name, filename):
-    spec = importlib.util.spec_from_file_location(
-        name, Path(__file__).with_name(filename))
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
@@ -38,15 +37,12 @@ RECENT = {"days_since_last_activity", "events_7d", "events_14d", "events_30d", "
           "minutes_7d", "minutes_14d", "minutes_30d", "minutes_prev7d", "minutes_trend_7d", "active_days_7d",
           "active_days_14d", "active_days_30d", "logins_14d", "exercises_14d", "forum_14d", "no_activity_yet",
           "goal_attainment_7d"}
-PROGRESS = {"days_since_last_module_start", "days_since_last_module_complete", "modules_started",
+PROGRESS = {"days_since_last_project", "proj_submissions", "proj_resubmissions", "days_since_last_module_start", "days_since_last_module_complete", "modules_started",
             "modules_completed", "pct_pathway_completed", "modules_per_week", "minutes_on_completed",
             "avg_attempts_completed"}
-ASSESS = {"n_assessments", "avg_score", "min_score",
-          "last_score", "n_failed", "days_since_last_assessment"}
-MENTOR = {"n_sessions", "avg_rating",
-          "sessions_30d", "days_since_last_session"}
-# a group must push risk up by at least this much (net, log-odds) to be shown
-MIN_FAMILY_PUSH = 0.10
+ASSESS = {"n_assessments", "avg_score", "min_score", "last_score", "n_failed", "days_since_last_assessment"}
+MENTOR = {"n_sessions", "avg_rating", "sessions_30d", "days_since_last_session"}
+MIN_FAMILY_PUSH = 0.10      # a group must push risk up by at least this much (net, log-odds) to be shown
 
 
 def family(feat):
@@ -64,6 +60,10 @@ def family(feat):
 def phrase(feat, v):
     """Reason text, or None when the value is not a meaningful warning sign."""
     nan = pd.isna(v)
+    if feat in ("proj_submissions", "proj_resubmissions"):
+        return None
+    if feat == "days_since_last_project":
+        return None if (nan or v < 14) else f"Last submitted a project {m07a.days(v)} ago"
     if feat in ("days_since_last_module_start", "days_since_last_module_complete",
                 "days_since_last_assessment", "days_since_last_session"):
         if not nan and v < 10:
@@ -95,26 +95,22 @@ def main(proc, horizon):
     f = pd.read_parquet(proc / f"features_{horizon}d.parquet")
     sc = f[f.is_scoring].copy().reset_index(drop=True)
     ranked = pd.read_parquet(proc / "at_risk_ranked.parquet")
-    cmp_ = pd.read_csv(
-        proc / "at_risk_compare.csv")[["enrollment_id", "confidence", "score_oct25", "tier_oct25"]]
+    cmp_ = pd.read_csv(proc / "at_risk_compare.csv")[["enrollment_id", "confidence", "score_oct25", "tier_oct25"]]
     meta = json.load(open("model/lgbm_30d_meta.json"))
     cats, feats = meta["categories"], meta["features"]
     booster = lgb.Booster(model_file="model/lgbm_30d_final.txt")
 
-    X, _ = m04b.prepare(
-        sc.drop(columns=[c for c in ["y", "split"] if c in sc.columns]), cats)
+    X, _ = m04b.prepare(sc.drop(columns=[c for c in ["y", "split"] if c in sc.columns]), cats)
     X = X[feats]
     contrib = booster.predict(X, pred_contrib=True)[:, :-1]
     fam_of = np.array([family(c) for c in feats])
-    fams = ["Recent activity", "Progress", "Assessments",
-            "Mentor contact", "Profile and history"]
+    fams = ["Recent activity", "Progress", "Assessments", "Mentor contact", "Profile and history"]
     fam_idx = {fm: np.where(fam_of == fm)[0] for fm in fams}
     vals = X.reset_index(drop=True)
 
     reasons, areas = [], []
     for i in range(len(sc)):
-        # SHAP is additive: group sum is exact
-        fam_push = {fm: contrib[i, idx].sum() for fm, idx in fam_idx.items()}
+        fam_push = {fm: contrib[i, idx].sum() for fm, idx in fam_idx.items()}   # SHAP is additive: group sum is exact
         chosen = []
         for fm in sorted(fam_push, key=fam_push.get, reverse=True):
             if fam_push[fm] < MIN_FAMILY_PUSH:
@@ -138,11 +134,9 @@ def main(proc, horizon):
 
     keep = ["rank", "enrollment_id", "learner_id", "pathway_name", "risk_score", "tier",
             "days_since_last_activity", "suggested_action", "last_mentor_id"]
-    out = ranked[keep].merge(new, on="enrollment_id", how="left").merge(
-        cmp_, on="enrollment_id", how="left")
+    out = ranked[keep].merge(new, on="enrollment_id", how="left").merge(cmp_, on="enrollment_id", how="left")
     out["confidence"] = out.confidence.fillna("Not flagged on 1 Nov")
-    out = out.rename(columns={"tier": "risk_tier",
-                     "area_1": "main_driver_area"})
+    out = out.rename(columns={"tier": "risk_tier", "area_1": "main_driver_area"})
     out["score_oct25"] = out.score_oct25.round(3)
     cols = ["rank", "enrollment_id", "learner_id", "pathway_name", "risk_score", "risk_tier", "confidence",
             "days_since_last_activity", "main_driver_area", "reason_1", "reason_2", "reason_3",
@@ -155,22 +149,18 @@ def main(proc, horizon):
     pri = out[out.risk_tier == "Priority"]
     pd.set_option("display.width", 250, "display.max_colwidth", 70)
     print("rows:", len(out), "| Priority:", len(pri))
-    print("\nnumber of reasons shown (Priority learners):\n",
-          n_r[pri.index].value_counts().sort_index().to_string())
-    print("\nmain driver area (Priority learners):\n",
-          pri.main_driver_area.value_counts().to_string())
+    print("\nnumber of reasons shown (Priority learners):\n", n_r[pri.index].value_counts().sort_index().to_string())
+    print("\nmain driver area (Priority learners):\n", pri.main_driver_area.value_counts().to_string())
     shown = A.values
     dup = sum(len({a for a in r if a}) < sum(1 for a in r if a) for r in shown)
     print("\nlearners with a repeated area among their reasons (must be 0):", dup)
     print("\nconfidence x risk tier:\n", pd.crosstab(out.confidence, out.risk_tier)
           .reindex(columns=["Priority", "Watch", "Standard"]).to_string())
     print("\nTop 5 Priority learners:")
-    print(pri.head(5)[["rank", "learner_id", "risk_score", "confidence",
-          "reason_1", "reason_2", "reason_3"]].to_string(index=False))
+    print(pri.head(5)[["rank", "learner_id", "risk_score", "confidence", "reason_1", "reason_2", "reason_3"]].to_string(index=False))
     print("\n3 Priority learners from the middle of the list:")
     mid = pri.iloc[1000:1003]
-    print(mid[["rank", "learner_id", "risk_score", "confidence",
-          "reason_1", "reason_2", "reason_3"]].to_string(index=False))
+    print(mid[["rank", "learner_id", "risk_score", "confidence", "reason_1", "reason_2", "reason_3"]].to_string(index=False))
     print("\nsaved:", proc / "at_risk_app_list.csv", "(and .parquet)")
 
 

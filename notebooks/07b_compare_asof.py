@@ -47,6 +47,7 @@ def rebuild(ctx, rows, S):
     r = r.merge(m03b.progress_features(ctx["prog"], S), on="enrollment_id", how="left")
     r = r.merge(m03b.assessment_features(ctx["asm"], S), on=["learner_id", "pathway_id"], how="left")
     r = r.merge(m03b.session_features(ctx["ses"], S), on="learner_id", how="left")
+    r = r.merge(m03b.project_features(ctx["proj"], S), on=["learner_id", "pathway_id"], how="left")
     r["days_since_last_activity"] = (S - r.last_day).dt.days
     r["no_activity_yet"] = r.last_day.isna()
     r["days_since_last_module_start"] = (S - r.last_start).dt.days
@@ -58,7 +59,8 @@ def rebuild(ctx, rows, S):
     f["days_since_last_activity"] = f.days_since_last_activity.fillna(f.days_enrolled)
     zero_cols = [c for c in f.columns if c.startswith(("events_", "minutes_", "active_days_", "logins_",
                  "exercises_", "forum_", "modules_started", "modules_completed", "n_assessments",
-                 "n_failed", "n_sessions", "sessions_30d", "minutes_on_completed"))]
+                 "n_failed", "n_sessions", "sessions_30d", "minutes_on_completed",
+                 "proj_submissions", "proj_resubmissions"))]
     f[zero_cols] = f[zero_cols].fillna(0)
     f["events_trend_7d"] = f.events_7d - f.events_prev7d
     f["minutes_trend_7d"] = f.minutes_7d - f.minutes_prev7d
@@ -94,6 +96,7 @@ def main(proc, horizon, priority_pct, watch_pct):
         "prog": pd.read_parquet(proc / "progress.parquet"),
         "asm": asm,
         "ses": pd.read_parquet(proc / "sessions.parquet").sort_values("session_date"),
+        "proj": pd.read_parquet(proc / "projects.parquet"),
         "base": base,
         "static": base[["enrollment_id", "learner_type", "acquisition_channel", "prior_experience", "country",
                         "weekly_hours_goal", "weekly_hours_goal_missing", "has_mentor", "is_org_learner",

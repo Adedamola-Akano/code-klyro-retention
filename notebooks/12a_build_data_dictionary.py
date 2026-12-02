@@ -43,6 +43,9 @@ TABLES = {
                  "Duplicates removed; long durations capped. Has no enrollment_id: pathway added via the module."),
     "progress": ("progress.parquet", SRC, "One row per enrolment per module attempted", "01_ingest_clean.py",
                  "progress_id", "Time spent capped at 1,200 minutes."),
+    "projects": ("projects.parquet", SRC, "One row per learner project submission (a resubmission is its own row)",
+                 "01b_ingest_projects.py", "project_id",
+                 "Five project modules. Submission dates feed the model; review status and rubric score are not model inputs."),
     "assessments": ("assessments.parquet", SRC, "One row per assessment attempt", "01_ingest_clean.py",
                     "assessment_id", "Linked to a learner and module (not to an enrolment)."),
     "sessions": ("sessions.parquet", SRC, "One row per mentor session", "01_ingest_clean.py", "session_id",
@@ -83,9 +86,7 @@ NOT_LOADED = {
     # file: (what one row is / who owns it, note)
     "Communication_Plan": ("Belongs to the Project Manager / Business Analyst work", "Not used by the model."),
     "Onboarding_Tasks": ("The CLIENT's onboarding plan: 15 tasks per organisation with planned and actual dates",
-                         "Tested as model inputs in step 13a: no gain, so not used."),
-    "Projects": ("Learner project submissions: submitted_at, review status, rubric score",
-                 "Learner-level data. Tested in step 13a: project activity improves the model; not in the production model until adopted."),
+                         "Tested as model inputs in step 13a: no gain, so not used (K15)."),
     "Risk_Register": ("Belongs to the Project Manager / Business Analyst work", "Not used by the model."),
     "Stakeholder_Concerns": ("Belongs to the Project Manager / Business Analyst work", "Not used by the model."),
     "Stakeholders": ("Belongs to the Project Manager / Business Analyst work", "Not used by the model."),
@@ -236,6 +237,12 @@ D = {
     "pct_pathway_completed": "modules_completed divided by the number of modules in the pathway (0 to 1).",
     "modules_per_week": "modules_completed divided by weeks enrolled (at least 1 week).",
     "goal_attainment_7d": "Minutes studied in the last 7 days divided by the weekly hours goal in minutes (1 = goal met).",
+    "proj_submissions": "Project submissions in this pathway before the snapshot date.",
+    "proj_resubmissions": "Project submissions beyond the first for the same module (a resubmission follows a revision request).",
+    "days_since_last_project": "Days since the last project submission in this pathway. Blank if none yet.",
+    "project_id": "Unique ID of one project submission.",
+    "review_status": "Review outcome: approved, revision requested or pending. Not a model input.",
+    "rubric_score": "Reviewer's rubric score, 35 to 96. Blank for submissions not yet scored. Not a model input.",
     "n_modules_in_pathway": "Number of modules in the pathway (Data Analyst 8, Web Developer 8, Python Foundations 6).",
     "split": "Which part of the data the learner is in: train (70%), valid (15%) or test (15%), chosen at random by "
              "learner with seed 42.",
@@ -275,6 +282,8 @@ OV = {
                                     "distinct reasons in at_risk_app_list).",
     ("at_risk_ranked", "reason_2"): "Second of the top 3 reasons (may overlap reason 1).",
     ("at_risk_ranked", "reason_3"): "Third of the top 3 reasons (may overlap reasons 1 and 2).",
+    ("projects", "ts"): "Date and time the project was submitted (UTC). Renamed from submitted_at.",
+    ("projects", "pathway_id"): "Pathway of the project's module. Added by the pipeline.",
     ("enrollment_base", "est_duration_weeks"): "Estimated duration of the pathway in weeks.",
     ("enrollment_base", "mentor_ratio"): "Mentor ratio of the learner's cohort (blank for individual learners).",
     ("features_30d", "mentor_ratio"): "Mentor ratio of the learner's cohort (blank for individual learners).",
@@ -336,18 +345,22 @@ def observed(s, nrows):
     return f"{u:,} distinct values"
 
 
+CREATED_IN_CLEANING = {("activity", "pathway_id"), ("activity", "duration_missing"),
+                       ("learners", "weekly_hours_goal_missing"), ("projects", "pathway_id")}
+CLEANED_FIELDS = set(CLEAN_NOTES) | {("activity", "ts"), ("projects", "ts")}
+
+
 def basis_for(table, col):
     layer = TABLES[table][1]
+    script = TABLES[table][3]
     if layer == SRC:
-        if (table, col) in CLEAN_NOTES or (table, col) in (("activity", "pathway_id"), ("activity", "ts"),
-                                                           ("activity", "duration_missing"),
-                                                           ("learners", "weekly_hours_goal_missing")):
-            return "Source field, cleaned" if (table, col) != ("activity", "pathway_id") and \
-                col not in ("duration_missing", "weekly_hours_goal_missing") else "Created by pipeline (script 01)"
+        if (table, col) in CREATED_IN_CLEANING:
+            return f"Created by pipeline (script {script.split('_')[0]})"
+        if (table, col) in CLEANED_FIELDS:
+            return "Source field, cleaned"
         return "Source field (meaning inferred from name and values)"
     if col in SOURCE_COLS and (table, col) not in OV:
         return "Carried over from a source table"
-    script = TABLES[table][3]
     return ("Model output" if layer == OUT else "Created by pipeline") + f" (script {script.split('_')[0]})"
 
 
@@ -419,6 +432,27 @@ def main(proc, model, raw, out):
     pct = lambda new, old: f"{(new / old - 1):+.0%}"
     mentors_sum = int(dfs["mentors"].active_learners.sum())
     comp = dfs.get("at_risk_compare")
+    nan = float("nan")
+    rp = model / "final_test_report.json"
+    rep_ = json.load(open(rp)) if rp.exists() else {}
+    prec = rep_.get("precision at top 10%", nan)
+    rec = rep_.get("recall at top 10%", nan)
+    app = dfs.get("at_risk_app_list")
+    n_priority = int((app.risk_tier == "Priority").sum()) if app is not None else 0
+    mean_score = float(app.risk_score.mean()) if app is not None else nan
+    snp = dfs.get("snapshots_30d")
+    hist_rate = float(snp[~snp.is_scoring].dropout_30d.astype(float).mean()) if snp is not None else nan
+    fp, cp = model / "fairness_by_group.csv", model / "calibration_by_decile.csv"
+    org_recall = ind_recall = org_rate = ind_rate = calib_gap = nan
+    if fp.exists():
+        fr = pd.read_csv(fp)
+        o = fr[(fr.group == "is_org_learner") & (fr.level == "Organisation")].iloc[0]
+        i_ = fr[(fr.group == "is_org_learner") & (fr.level == "Individual")].iloc[0]
+        org_recall, ind_recall, org_rate, ind_rate = o["recall"], i_["recall"], o["actual rate"], i_["actual rate"]
+        calib_gap = float((fr["predicted rate"] - fr["actual rate"]).abs().max())
+    if cp.exists():
+        cc = pd.read_csv(cp)
+        calib_gap = max(calib_gap if calib_gap == calib_gap else 0.0, float((cc.predicted - cc.actual).abs().max()))
 
     wb = Workbook()
 
@@ -443,7 +477,7 @@ def main(proc, model, raw, out):
         ("Days silent", "Days between a learner's last learning event and the snapshot date (days_since_last_activity). If the learner has never "
          "started, days since enrolment.", "Features, lists, app", "Project decision", "-"),
         ("Risk score", "The model's estimated probability (0 to 1) of reaching dropout within 30 days. Best read as a ranking.", "at_risk_* tables, app", "Model output", "-"),
-        ("Priority / Watch / Standard tier", "Learners ranked by risk score: Priority = top 10% (2,172 learners, about 22 per mentor per week with 100 "
+        ("Priority / Watch / Standard tier", f"Learners ranked by risk score: Priority = top 10% ({n_priority:,} learners, about 22 per mentor per week with 100 "
          "mentors), Watch = next 10%, Standard = the rest. The 10% reflects mentor capacity.", "at_risk_* tables, app", "Agreed with the project lead (capacity of 22 per mentor per week)", "Business Analyst (confirm capacity)"),
         ("Confidence label", "Confirmed = Priority on both 25 Oct and 1 Nov. Likely = Priority or Watch on both dates. Check first = high risk on 1 Nov "
          "but Standard on 25 Oct (risk rose only in the last week). Not flagged = Standard on 1 Nov.", "at_risk_compare, at_risk_app_list", "Project decision - see Known issues K1", "Business Analyst"),
@@ -454,7 +488,7 @@ def main(proc, model, raw, out):
         ("Individual vs organisation learner", "Organisation learners have an org_id (they belong to a client). Individual learners have none.", "is_org_learner", "Project decision", "-"),
         ("Mentored learner", "has_mentor = True in the learner file. Only these learners have mentor sessions in the data.", "learners", "Inferred", "Data owner"),
         ("Learner-level split", "Each learner is placed in exactly one of train (70%), valid (15%) or test (15%), so the model is never tested on a person it has seen.", "learner_split", "Modelling method", "-"),
-        ("Precision / recall at the Priority cut", "On held-out test learners: of the learners flagged Priority, about 81% really reach dropout (precision); the Priority cut catches about 53% of all dropouts (recall).",
+        ("Precision / recall at the Priority cut", f"On held-out test learners: of the learners flagged Priority, about {prec:.0%} really reach dropout (precision); the Priority cut catches about {rec:.0%} of all dropouts (recall).",
          "final_test_report.json, app", "Model result", "-"),
     ]
     for r in defs:
@@ -535,7 +569,7 @@ def main(proc, model, raw, out):
         ("K1", "The final week of data (25 to 31 Oct 2026) is much thinner than earlier weeks. It is not known whether the week is incomplete or a real slump.",
          f"Learning events: {a[0]:,} / {b[0]:,} / {c[0]:,} in the weeks starting 11, 18 and 25 Oct ({pct(c[0], b[0])} in the last week). "
          f"Modules completed: {a[1]:,} / {b[1]:,} / {c[1]:,} ({pct(c[1], b[1])}). Mentor sessions: {a[2]:,} / {b[2]:,} / {c[2]:,} ({pct(c[2], b[2])}).",
-         "Many learners look recently silent on 1 Nov, so risk scores are higher than usual (mean 0.32 against 0.16 historically). Counts of 'dropouts' and Power BI trends for late October may also be affected.",
+         f"Many learners look recently silent on 1 Nov, so risk scores are higher than usual (mean {mean_score:.2f} against {hist_rate:.2f} historically). Counts of 'dropouts' and Power BI trends for late October may also be affected.",
          "Scores re-computed as of 25 Oct and compared; learners whose risk rose only in the last week are labelled 'Check first'.",
          "Data owner: confirm whether 25 to 31 Oct is complete. Data Analyst: check dashboards for the same dip."),
         ("K2", "The dropout definition (21 days silent, 30-day prediction window) has not been signed off by the other roles.", f"Working definition from the dataset README. The source 'dropped' status agrees with it for all {n_drop:,} dropped enrolments (K3).",
@@ -559,15 +593,18 @@ def main(proc, model, raw, out):
          "Weekly lists cannot yet be routed to the right mentor.", "last_mentor_id supplied where available.", "Business Analyst: agree an assignment rule (for example by pathway and specialty)."),
         ("K10", "mentor_ratio has no documented direction.", "Values 8, 10, 12, 15, 20, 25.", "Cannot say whether 12 means 12 learners per mentor.", "Not used as a driver in reasons.", "Data owner: confirm."),
         ("K11", "Risk scores are validated as a ranking and as probabilities on historical test learners, not on 1 Nov learners.",
-         "On held-out test learners predicted and actual risk match within about 0.02 in every group and risk decile.", "A score of 0.4 is reliable historically; today's mean score is inflated by K1.", "Ranking validated on later weeks it never saw.", "Do not quote 'X% will drop out' from today's scores until K1 is resolved."),
-        ("K12", "With one global Priority cut-off, organisation learners are flagged less often.", "Recall about 0.47 for organisation learners against 0.54 for individuals; they also drop out less (about 10% against 17%).",
+         f"On held-out test learners predicted and actual risk match within about {calib_gap:.2f} in every group and risk decile.", "A score of 0.4 is reliable historically; today's mean score is inflated by K1.", "Ranking validated on later weeks it never saw.", "Do not quote 'X% will drop out' from today's scores until K1 is resolved."),
+        ("K12", "With one global Priority cut-off, organisation learners are flagged less often.", f"Recall {org_recall:.2f} for organisation learners against {ind_recall:.2f} for individuals; they also drop out less ({org_rate:.0%} against {ind_rate:.0%}).",
          "Client dashboards would show fewer flagged learners than individual learners get.", "Reported in the fairness check.", "Business Analyst: decide whether clients need their own lists or a lower cut-off."),
         ("K13", "The data holds no gender, age or disability fields.", "Checked against the learner file.", "Fairness checks cover pathway, type, country, experience, channel, organisation and mentor only.", "-", "Business Analyst: say if other groups matter."),
         ("K14", "All data is simulated.", "Dataset README. Names, emails and organisations are fictional.", "Results show the method works, not how real learners behave. Real data would need access control and privacy sign-off before any hosted use.", "Stated in the app and README.", "Project lead and data owner before any real-data use."),
-        ("K15", "Two source files were not used by the model until they were tested in step 13a.",
-         "Projects.json (47,982 learner project submissions) and Onboarding_Tasks.json (the client onboarding plan: 15 tasks for each of 110 organisations).",
-         "Project activity lifts validation PR-AUC from 0.7264 to 0.7386 and test PR-AUC from 0.7141 to 0.7264. Client onboarding delays add nothing: dropout is flat across delay quartiles and every client with learners was already live.",
-         "Tested only. The production model, lists and app do not use project inputs yet.", "Data Scientist: adopt project activity and refresh the lists, app and documents (decision pending)."),
+        ("K15", "Client onboarding data is not used by the model.",
+         "Tested in step 13a: dropout is flat across the quartiles of a client's onboarding delay (10.0% to 11.0%), and every client with learners was already live.",
+         "No signal to add. Late client onboarding did not hurt learner retention in this data.",
+         "Tested and left out. Project-submission inputs (days since last project, submissions, resubmissions) were adopted in version 1.1 after lifting test PR-AUC from 0.714 to 0.726.", "None."),
+        ("K16", "Project review fields (rubric score, revision requests) are not used by the model.",
+         "Adding them to project activity gave no further gain in step 13a (validation PR-AUC 0.7379 against 0.7386).",
+         "Avoids a small leakage risk: a review may not be known on the day the project is submitted.", "Left out of the model.", "Data owner: say when reviews are recorded, if they should be used later."),
     ]
     for r in issues:
         wsK.append(list(r))

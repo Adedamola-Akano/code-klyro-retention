@@ -2,6 +2,9 @@
 data/raw/
 data/clean/
 
+# Run logs from the refresh script
+logs/
+
 # Python
 __pycache__/
 *.pyc

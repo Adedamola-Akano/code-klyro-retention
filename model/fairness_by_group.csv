@@ -1,32 +1,32 @@
 group,level,learners,rows,actual rate,predicted rate,ROC-AUC,flag rate,recall,precision,flag rate ratio,recall gap (pts),review
-pathway_name,Data Analyst,3152,27027,0.142,0.147,0.852,0.093,0.52,0.795,0.931,-0.9,
-pathway_name,Python Foundations,1860,12428,0.169,0.172,0.868,0.114,0.563,0.834,1.139,3.5,
-pathway_name,Web Developer,2547,21998,0.157,0.156,0.855,0.101,0.516,0.805,1.006,-1.2,
-learner_type,Organizational,1375,12219,0.097,0.098,0.845,0.054,0.47,0.852,0.535,-5.8,REVIEW
-learner_type,Professional,3252,27033,0.164,0.164,0.854,0.107,0.525,0.808,1.066,-0.3,
-learner_type,Student,2693,22201,0.17,0.176,0.854,0.118,0.55,0.795,1.175,2.2,
-country,Australia,179,1619,0.135,0.152,0.874,0.098,0.546,0.753,0.976,1.8,small group - interpret with care
-country,Canada,490,3984,0.155,0.155,0.864,0.1,0.528,0.821,0.996,0.0,
-country,Ghana,540,4691,0.15,0.155,0.854,0.098,0.525,0.808,0.976,-0.3,
-country,India,816,6924,0.152,0.16,0.852,0.102,0.527,0.789,1.015,-0.1,
-country,Ireland,197,1758,0.102,0.121,0.86,0.07,0.536,0.78,0.7,0.8,small group - interpret with care
-country,Kenya,481,3806,0.159,0.17,0.846,0.114,0.53,0.737,1.14,0.2,
-country,Nigeria,1965,15898,0.162,0.16,0.851,0.104,0.522,0.815,1.038,-0.7,
-country,South Africa,536,4493,0.156,0.159,0.868,0.101,0.548,0.846,1.013,1.9,
-country,United Kingdom,1014,8763,0.149,0.147,0.869,0.094,0.534,0.845,0.942,0.6,
-country,United States,892,7536,0.154,0.156,0.851,0.103,0.528,0.793,1.026,-0.1,
-prior_experience,Beginner,2947,24822,0.152,0.155,0.852,0.099,0.524,0.804,0.99,-0.4,
-prior_experience,Intermediate,1410,12603,0.11,0.113,0.857,0.066,0.484,0.803,0.661,-4.4,REVIEW
-prior_experience,None,2684,21546,0.181,0.181,0.853,0.121,0.547,0.817,1.208,1.9,
-prior_experience,Unknown,279,2482,0.142,0.152,0.865,0.102,0.54,0.754,1.015,1.2,small group - interpret with care
-acquisition_channel,Admin bulk upload,220,1923,0.081,0.096,0.84,0.054,0.51,0.767,0.536,-1.8,small group - interpret with care
-acquisition_channel,Newsletter,623,5170,0.167,0.165,0.851,0.11,0.539,0.814,1.104,1.1,
-acquisition_channel,Organic search,1447,12058,0.155,0.165,0.861,0.108,0.553,0.792,1.085,2.5,
-acquisition_channel,Organization invite,1155,10296,0.1,0.098,0.846,0.054,0.464,0.868,0.535,-6.4,REVIEW
-acquisition_channel,Paid ads,1203,9799,0.163,0.165,0.858,0.108,0.534,0.8,1.085,0.5,
-acquisition_channel,Referral,1177,9700,0.168,0.169,0.842,0.111,0.525,0.796,1.11,-0.3,
-acquisition_channel,Social media,1495,12507,0.18,0.181,0.854,0.118,0.532,0.813,1.178,0.4,
-is_org_learner,Individual,5945,49234,0.167,0.17,0.854,0.112,0.537,0.802,1.115,0.8,
-is_org_learner,Organisation,1375,12219,0.097,0.098,0.845,0.054,0.47,0.852,0.535,-5.8,REVIEW
-has_mentor,Has mentor,3043,26656,0.115,0.117,0.863,0.07,0.519,0.86,0.696,-0.9,REVIEW
-has_mentor,No mentor,4277,34797,0.182,0.185,0.842,0.123,0.533,0.785,1.233,0.5,
+pathway_name,Data Analyst,3152,27027,0.142,0.146,0.856,0.093,0.535,0.819,0.931,-0.7,
+pathway_name,Python Foundations,1860,12428,0.169,0.172,0.871,0.112,0.567,0.855,1.119,2.5,
+pathway_name,Web Developer,2547,21998,0.157,0.157,0.86,0.102,0.534,0.823,1.018,-0.8,
+learner_type,Organizational,1375,12219,0.097,0.097,0.851,0.054,0.486,0.878,0.537,-5.6,REVIEW
+learner_type,Professional,3252,27033,0.164,0.164,0.859,0.107,0.539,0.828,1.069,-0.3,
+learner_type,Student,2693,22201,0.17,0.176,0.857,0.117,0.563,0.817,1.171,2.1,
+country,Australia,179,1619,0.135,0.149,0.87,0.095,0.564,0.799,0.951,2.2,small group - interpret with care
+country,Canada,490,3984,0.155,0.155,0.867,0.102,0.543,0.827,1.016,0.1,
+country,Ghana,540,4691,0.15,0.157,0.86,0.1,0.556,0.834,1.002,1.4,
+country,India,816,6924,0.152,0.158,0.854,0.1,0.536,0.812,1.004,-0.6,
+country,Ireland,197,1758,0.102,0.119,0.866,0.066,0.52,0.802,0.66,-2.2,small group - interpret with care
+country,Kenya,481,3806,0.159,0.168,0.852,0.112,0.541,0.766,1.122,-0.1,
+country,Nigeria,1965,15898,0.162,0.159,0.855,0.104,0.537,0.833,1.045,-0.5,
+country,South Africa,536,4493,0.156,0.159,0.874,0.101,0.556,0.859,1.013,1.4,
+country,United Kingdom,1014,8763,0.149,0.147,0.875,0.095,0.545,0.857,0.948,0.3,
+country,United States,892,7536,0.154,0.158,0.856,0.102,0.549,0.829,1.022,0.7,
+prior_experience,Beginner,2947,24822,0.152,0.155,0.855,0.1,0.537,0.818,0.997,-0.5,
+prior_experience,Intermediate,1410,12603,0.11,0.112,0.86,0.066,0.502,0.834,0.66,-4.0,REVIEW
+prior_experience,None,2684,21546,0.181,0.181,0.859,0.12,0.56,0.84,1.204,1.8,
+prior_experience,Unknown,279,2482,0.142,0.151,0.872,0.099,0.554,0.796,0.987,1.2,small group - interpret with care
+acquisition_channel,Admin bulk upload,220,1923,0.081,0.096,0.854,0.053,0.542,0.832,0.525,-0.0,small group - interpret with care
+acquisition_channel,Newsletter,623,5170,0.167,0.166,0.855,0.112,0.557,0.83,1.118,1.5,
+acquisition_channel,Organic search,1447,12058,0.155,0.163,0.867,0.107,0.562,0.815,1.072,2.0,
+acquisition_channel,Organization invite,1155,10296,0.1,0.098,0.851,0.054,0.478,0.886,0.539,-6.4,REVIEW
+acquisition_channel,Paid ads,1203,9799,0.163,0.165,0.86,0.108,0.545,0.818,1.083,0.3,
+acquisition_channel,Referral,1177,9700,0.168,0.169,0.847,0.11,0.537,0.82,1.102,-0.5,
+acquisition_channel,Social media,1495,12507,0.18,0.182,0.859,0.119,0.55,0.831,1.19,0.8,
+is_org_learner,Individual,5945,49234,0.167,0.17,0.858,0.112,0.55,0.823,1.115,0.8,
+is_org_learner,Organisation,1375,12219,0.097,0.097,0.851,0.054,0.486,0.878,0.537,-5.6,REVIEW
+has_mentor,Has mentor,3043,26656,0.115,0.117,0.868,0.07,0.533,0.875,0.701,-0.9,REVIEW
+has_mentor,No mentor,4277,34797,0.182,0.185,0.847,0.123,0.547,0.808,1.229,0.5,

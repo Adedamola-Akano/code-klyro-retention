@@ -67,6 +67,12 @@ def reason(feat, v):
         return f"Only {int(v)} module(s) completed"
     if feat == "pct_pathway_completed":
         return f"{v:.0%} of pathway completed"
+    if feat == "days_since_last_project":
+        return "No project submitted yet" if nan else f"Last submitted a project {days(v)} ago"
+    if feat == "proj_submissions":
+        return f"Only {int(v)} project submission(s)"
+    if feat == "proj_resubmissions":
+        return f"{int(v)} project resubmission(s)"
     if feat == "days_enrolled":
         return f"Enrolled {days(v)} ago"
     if feat == "weekly_hours_goal":

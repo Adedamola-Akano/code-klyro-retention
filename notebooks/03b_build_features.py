@@ -76,6 +76,17 @@ def session_features(ses, S):
     return g.merge(s30, on="learner_id", how="left")
 
 
+def project_features(P, S):
+    """Project-submission inputs (added in v1.1). Uses only submissions dated BEFORE the snapshot date S."""
+    d = P[P.ts < S]
+    out = (d.groupby(["learner_id", "pathway_id"])
+           .agg(proj_submissions=("project_id", "size"), n_mod=("module_id", "nunique"), last_ts=("ts", "max"))
+           .reset_index())
+    out["proj_resubmissions"] = out.proj_submissions - out.n_mod      # submissions beyond the first per module
+    out["days_since_last_project"] = (S - out.last_ts).dt.days
+    return out[["learner_id", "pathway_id", "proj_submissions", "proj_resubmissions", "days_since_last_project"]]
+
+
 def main(proc, horizon):
     proc = Path(proc)
     snap = pd.read_parquet(proc / f"snapshots_{horizon}d.parquet")
@@ -87,6 +98,7 @@ def main(proc, horizon):
     asm = asm.sort_values("assessed_at")
     asm["failed"] = (~asm.passed).astype(int)
     ses = pd.read_parquet(proc / "sessions.parquet").sort_values("session_date")
+    proj = pd.read_parquet(proc / "projects.parquet")      # made by 01b_ingest_projects.py
 
     parts = []
     for S, rows in snap.groupby("snapshot_date"):
@@ -94,6 +106,7 @@ def main(proc, horizon):
         r = r.merge(progress_features(prog, S), on="enrollment_id", how="left")
         r = r.merge(assessment_features(asm, S), on=["learner_id", "pathway_id"], how="left")
         r = r.merge(session_features(ses, S), on="learner_id", how="left")
+        r = r.merge(project_features(proj, S), on=["learner_id", "pathway_id"], how="left")
         # recency features (days before snapshot)
         r["days_since_last_activity"] = (S - r.last_day).dt.days
         r["no_activity_yet"] = r.last_day.isna()
@@ -111,7 +124,8 @@ def main(proc, horizon):
     # Counts: missing means "none yet" -> 0
     zero_cols = [c for c in f.columns if c.startswith(("events_", "minutes_", "active_days_", "logins_",
                  "exercises_", "forum_", "modules_started", "modules_completed", "n_assessments",
-                 "n_failed", "n_sessions", "sessions_30d", "minutes_on_completed"))]
+                 "n_failed", "n_sessions", "sessions_30d", "minutes_on_completed",
+                 "proj_submissions", "proj_resubmissions"))]
     f[zero_cols] = f[zero_cols].fillna(0)
 
     # Trends and ratios
