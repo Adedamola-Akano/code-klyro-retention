@@ -83,7 +83,7 @@ pip install -r app/requirements.txt
 streamlit run app/app.py
 ```
 
-Live app: _add the link here after deploying to Streamlit Community Cloud._
+Live app: https://code-klyro-retention-group4-amdari.streamlit.app
 
 ## Limitations
 

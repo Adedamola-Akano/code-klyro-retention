@@ -3,7 +3,7 @@
 **Project:** Code Klyro Master - Learner Retention Engine (Data Scientist workstream)
 **Version:** 1.1 (2 December 2026) | **Data as of:** 1 November 2026 (UTC) | **Data:** simulated
 **Model file:** `model/lgbm_30d_final.txt` (with `model/lgbm_30d_meta.json`) | **App:** `app/app.py`
-**Owner / contact:** _add name and email_
+**Owner / contact:** Adedamola Akano | adedamola.akano.aa@gmail.com
 
 ## 1. In one paragraph
 
