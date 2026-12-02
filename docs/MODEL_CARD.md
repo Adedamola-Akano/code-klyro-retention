@@ -125,7 +125,10 @@ organisation vs individual and mentored vs not (`model/fairness_by_group.csv`).
   recall, calibration, flag rates by group).
 - **Retrain** when those measures fall clearly below the values in section 5, when the data or definitions change, or
   at least every quarter. Repeat the time-based and fairness checks after each retrain.
-- **Still to test:** a 14-day prediction window, and an onboarding-completion input (the onboarding data is not used yet).
+- **Tested, not yet adopted:** learner project-submission inputs (submissions, resubmissions, days since the last
+  submission) raise test PR-AUC from 0.714 to 0.726 and precision at the Priority cut from 0.807 to 0.829. The client
+  onboarding data adds nothing.
+- **Still to test:** a 14-day prediction window.
 
 ## 11. How to reproduce
 

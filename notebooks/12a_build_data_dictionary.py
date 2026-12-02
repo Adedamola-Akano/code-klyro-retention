@@ -79,8 +79,17 @@ TABLES = {
                          "09a_build_app_list.py", "enrollment_id",
                          "The list used by the Streamlit app and for Power BI. Also saved as CSV."),
 }
-NOT_LOADED = ["Communication_Plan", "Onboarding_Tasks", "Projects", "Risk_Register", "Stakeholder_Concerns",
-              "Stakeholders"]
+NOT_LOADED = {
+    # file: (what one row is / who owns it, note)
+    "Communication_Plan": ("Belongs to the Project Manager / Business Analyst work", "Not used by the model."),
+    "Onboarding_Tasks": ("The CLIENT's onboarding plan: 15 tasks per organisation with planned and actual dates",
+                         "Tested as model inputs in step 13a: no gain, so not used."),
+    "Projects": ("Learner project submissions: submitted_at, review status, rubric score",
+                 "Learner-level data. Tested in step 13a: project activity improves the model; not in the production model until adopted."),
+    "Risk_Register": ("Belongs to the Project Manager / Business Analyst work", "Not used by the model."),
+    "Stakeholder_Concerns": ("Belongs to the Project Manager / Business Analyst work", "Not used by the model."),
+    "Stakeholders": ("Belongs to the Project Manager / Business Analyst work", "Not used by the model."),
+}
 
 # --------------------------------------------------------------------------------------------------------------
 # Column descriptions (column name -> description); (table, column) overrides take priority
@@ -459,14 +468,12 @@ def main(proc, model, raw, out):
         if name not in dfs:
             continue
         wsT.append([name, fname, layer, grain, len(dfs[name]), dfs[name].shape[1], script, key, notes])
-    for name in NOT_LOADED:
+    for name, (grain_txt, note_txt) in NOT_LOADED.items():
         n = None
         if raw and (Path(raw) / f"{name}.json").exists():
             with open(Path(raw) / f"{name}.json", encoding="utf-8") as fh:
                 n = max(sum(1 for _ in fh) - 2, 0)
-        wsT.append([name, f"{name}.json", "Source not loaded", "Belongs to the Project Manager / Business Analyst work",
-                    n, None, "-", "-", "Not ingested by the Data Scientist pipeline. Onboarding_Tasks may later give an "
-                                      "onboarding-completion feature."])
+        wsT.append([name, f"{name}.json", "Source not loaded", grain_txt, n, None, "-", "-", note_txt])
     style_sheet(wsT, [20, 28, 20, 44, 12, 10, 30, 28, 70])
     for r in range(2, wsT.max_row + 1):
         for col in (5, 6):
@@ -557,7 +564,10 @@ def main(proc, model, raw, out):
          "Client dashboards would show fewer flagged learners than individual learners get.", "Reported in the fairness check.", "Business Analyst: decide whether clients need their own lists or a lower cut-off."),
         ("K13", "The data holds no gender, age or disability fields.", "Checked against the learner file.", "Fairness checks cover pathway, type, country, experience, channel, organisation and mentor only.", "-", "Business Analyst: say if other groups matter."),
         ("K14", "All data is simulated.", "Dataset README. Names, emails and organisations are fictional.", "Results show the method works, not how real learners behave. Real data would need access control and privacy sign-off before any hosted use.", "Stated in the app and README.", "Project lead and data owner before any real-data use."),
-        ("K15", "Onboarding data is not used by the model yet.", "Onboarding_Tasks.json is loaded by no step.", "A possibly useful signal (onboarding completion) is missing.", "-", "Data Scientist: add as a feature (plan item 7)."),
+        ("K15", "Two source files were not used by the model until they were tested in step 13a.",
+         "Projects.json (47,982 learner project submissions) and Onboarding_Tasks.json (the client onboarding plan: 15 tasks for each of 110 organisations).",
+         "Project activity lifts validation PR-AUC from 0.7264 to 0.7386 and test PR-AUC from 0.7141 to 0.7264. Client onboarding delays add nothing: dropout is flat across delay quartiles and every client with learners was already live.",
+         "Tested only. The production model, lists and app do not use project inputs yet.", "Data Scientist: adopt project activity and refresh the lists, app and documents (decision pending)."),
     ]
     for r in issues:
         wsK.append(list(r))

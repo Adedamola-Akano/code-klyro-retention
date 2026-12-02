@@ -1,0 +1,57 @@
+{
+  "current inputs": {
+    "valid PR-AUC": 0.7264,
+    "trees": 557.0,
+    "ROC-AUC": 0.8567,
+    "PR-AUC": 0.7141,
+    "precision@top10%": 0.8073,
+    "recall@top10%": 0.528,
+    "ROC-AUC (<=14 days silent)": 0.8198,
+    "gain vs current (valid PR-AUC)": 0.0,
+    "verdict": "reference"
+  },
+  "+ project activity": {
+    "valid PR-AUC": 0.7386,
+    "trees": 496.0,
+    "ROC-AUC": 0.8605,
+    "PR-AUC": 0.7264,
+    "precision@top10%": 0.829,
+    "recall@top10%": 0.5422,
+    "ROC-AUC (<=14 days silent)": 0.8245,
+    "gain vs current (valid PR-AUC)": 0.0123,
+    "verdict": "IMPROVES"
+  },
+  "+ project activity and reviews": {
+    "valid PR-AUC": 0.7379,
+    "trees": 577.0,
+    "ROC-AUC": 0.8603,
+    "PR-AUC": 0.7261,
+    "precision@top10%": 0.8282,
+    "recall@top10%": 0.5417,
+    "ROC-AUC (<=14 days silent)": 0.8242,
+    "gain vs current (valid PR-AUC)": 0.0116,
+    "verdict": "IMPROVES"
+  },
+  "+ client onboarding": {
+    "valid PR-AUC": 0.7256,
+    "trees": 535.0,
+    "ROC-AUC": 0.8546,
+    "PR-AUC": 0.7123,
+    "precision@top10%": 0.8073,
+    "recall@top10%": 0.528,
+    "ROC-AUC (<=14 days silent)": 0.8172,
+    "gain vs current (valid PR-AUC)": -0.0008,
+    "verdict": "no meaningful gain"
+  },
+  "+ all new inputs": {
+    "valid PR-AUC": 0.7385,
+    "trees": 541.0,
+    "ROC-AUC": 0.8599,
+    "PR-AUC": 0.7255,
+    "precision@top10%": 0.8275,
+    "recall@top10%": 0.5412,
+    "ROC-AUC (<=14 days silent)": 0.8237,
+    "gain vs current (valid PR-AUC)": 0.0121,
+    "verdict": "IMPROVES"
+  }
+}
