@@ -18,8 +18,15 @@ BASE = Path(__file__).parent
 st.set_page_config(page_title="Code Klyro - Learner Retention", page_icon="🎯", layout="wide")
 
 
+def data_stamp():
+    """Changes whenever a data file changes, so a new weekly list is never hidden by an old cached copy."""
+    files = [BASE / "data" / "at_risk_app_list.parquet", BASE / "model" / "final_test_report.json",
+             BASE / "model" / "calibration_by_decile.csv", BASE / "model" / "fairness_by_group.csv"]
+    return tuple(round(f.stat().st_mtime) for f in files)
+
+
 @st.cache_data
-def load():
+def load(stamp):
     df = pd.read_parquet(BASE / "data" / "at_risk_app_list.parquet")
     rep = json.load(open(BASE / "model" / "final_test_report.json"))
     cal = pd.read_csv(BASE / "model" / "calibration_by_decile.csv")
@@ -27,7 +34,13 @@ def load():
     return df, rep, cal, fair
 
 
-df, rep, cal, fair = load()
+df, rep, cal, fair = load(data_stamp())
+NEEDED = ["organisation", "cohort", "country", "learner_type", "signup_date", "last_mentor"]
+if [c for c in NEEDED if c not in df.columns]:
+    st.error("The list file in this app is out of date (it lacks: " + ", ".join(c for c in NEEDED if c not in df.columns)
+             + "). Rebuild it with notebooks/14a_refresh_pipeline.py --start-at 09a, push to GitHub, "
+             "and reboot the app from 'Manage app'.")
+    st.stop()
 for c in ["reason_1", "reason_2", "reason_3", "main_driver_area"]:
     df[c] = df[c].fillna("")
 INDIV = "Individual learner"
