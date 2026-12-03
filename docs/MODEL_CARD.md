@@ -3,7 +3,7 @@
 **Project:** Code Klyro Master - Learner Retention Engine (Data Scientist workstream)
 **Version:** 1.1 (2 December 2026) | **Data as of:** 1 November 2026 (UTC) | **Data:** simulated
 **Model file:** `model/lgbm_30d_final.txt` (with `model/lgbm_30d_meta.json`) | **App:** `app/app.py`
-**Owner / contact:** Adedamola Akano | adedamola.akano.aa@gmail.com
+**Owner / contact:** _add name and email_
 
 ## 1. In one paragraph
 
@@ -115,7 +115,8 @@ organisation vs individual and mentored vs not (`model/fairness_by_group.csv`).
 
 ## 9. Privacy and ethical use
 
-- The list and app contain learner IDs only, with no names or emails. Mentors need a secure, authorised way to look up
+- The list and app identify learners by ID only, with no learner names or emails. They also show descriptive fields
+  (organisation and cohort name, country, learner type, signup date, last mentor's name). Mentors need a secure, authorised way to look up
   who a learner ID is. That is outside this project.
 - Learners should not be penalised for appearing on the list. It exists to offer help.
 - The hosted demo app is public to anyone with the link because the data is simulated. **Real learner data needs a

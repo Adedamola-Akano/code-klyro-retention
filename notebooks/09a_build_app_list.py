@@ -136,11 +136,24 @@ def main(proc, horizon):
             "days_since_last_activity", "suggested_action", "last_mentor_id"]
     out = ranked[keep].merge(new, on="enrollment_id", how="left").merge(cmp_, on="enrollment_id", how="left")
     out["confidence"] = out.confidence.fillna("Not flagged on 1 Nov")
+
+    # Descriptive fields shown beside the learner ID (no learner names or emails)
+    n_rows = len(out)
+    L = pd.read_parquet(proc / "learners.parquet")[["learner_id", "org_id", "cohort_id", "country", "learner_type", "signup_date"]]
+    O = pd.read_parquet(proc / "organizations.parquet")[["org_id", "org_name"]].rename(columns={"org_name": "organisation"})
+    C = pd.read_parquet(proc / "cohorts.parquet")[["cohort_id", "cohort_name"]].rename(columns={"cohort_name": "cohort"})
+    M = pd.read_parquet(proc / "mentors.parquet")[["mentor_id", "mentor_name"]]
+    M["last_mentor"] = M.mentor_name + " (mentor " + M.mentor_id.astype(str) + ")"   # names repeat, so the number is kept
+    out = (out.merge(L, on="learner_id", how="left").merge(O, on="org_id", how="left")
+              .merge(C, on="cohort_id", how="left")
+              .merge(M[["mentor_id", "last_mentor"]], left_on="last_mentor_id", right_on="mentor_id", how="left"))
+    assert len(out) == n_rows, "a lookup duplicated or lost rows"
     out = out.rename(columns={"tier": "risk_tier", "area_1": "main_driver_area"})
     out["score_oct25"] = out.score_oct25.round(3)
-    cols = ["rank", "enrollment_id", "learner_id", "pathway_name", "risk_score", "risk_tier", "confidence",
+    cols = ["rank", "enrollment_id", "learner_id", "pathway_name", "organisation", "cohort", "country",
+            "learner_type", "signup_date", "risk_score", "risk_tier", "confidence",
             "days_since_last_activity", "main_driver_area", "reason_1", "reason_2", "reason_3",
-            "suggested_action", "last_mentor_id", "score_oct25", "tier_oct25"]
+            "suggested_action", "last_mentor_id", "last_mentor", "score_oct25", "tier_oct25"]
     out = out[cols].sort_values("rank")
     out.to_csv(proc / "at_risk_app_list.csv", index=False)
     out.to_parquet(proc / "at_risk_app_list.parquet", index=False)
@@ -149,6 +162,9 @@ def main(proc, horizon):
     pri = out[out.risk_tier == "Priority"]
     pd.set_option("display.width", 250, "display.max_colwidth", 70)
     print("rows:", len(out), "| Priority:", len(pri))
+    print(f"descriptive fields filled: organisation {out.organisation.notna().mean():.1%} | cohort {out.cohort.notna().mean():.1%} | "
+          f"country {out.country.notna().mean():.1%} | learner type {out.learner_type.notna().mean():.1%} | "
+          f"signup date {out.signup_date.notna().mean():.1%} | last mentor {out.last_mentor.notna().mean():.1%}")
     print("\nnumber of reasons shown (Priority learners):\n", n_r[pri.index].value_counts().sort_index().to_string())
     print("\nmain driver area (Priority learners):\n", pri.main_driver_area.value_counts().to_string())
     shown = A.values

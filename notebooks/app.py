@@ -30,10 +30,15 @@ def load():
 df, rep, cal, fair = load()
 for c in ["reason_1", "reason_2", "reason_3", "main_driver_area"]:
     df[c] = df[c].fillna("")
+INDIV = "Individual learner"
+df["organisation"] = df.organisation.fillna(INDIV)
+df["cohort"] = df.cohort.fillna("-")
+df["country"] = df.country.fillna("Unknown")
+df["last_mentor"] = df.last_mentor.fillna("-")
 
 st.title("🎯 Code Klyro - Learner Retention")
 st.caption("Ranks active learners by their risk of disengaging in the next 30 days, and says why. "
-           "Demo data is simulated. Learner IDs only - no names or emails are shown.")
+           "Demo data is simulated. The learner ID is the identifier; no learner names or emails are shown.")
 
 # ------------------------------ Sidebar: capacity and filters ------------------------------
 with st.sidebar:
@@ -47,21 +52,40 @@ with st.sidebar:
     st.header("Filters")
     tiers = st.multiselect("Risk tier", ["Priority", "Watch", "Standard"], default=["Priority"])
     conf_opts = sorted(df.confidence.unique())
-    conf = st.multiselect("Confidence", conf_opts, default=[c for c in conf_opts if not c.startswith("Not flagged")])
+    conf = st.multiselect("Confidence", conf_opts, default=conf_opts)
     pathways = st.multiselect("Pathway", sorted(df.pathway_name.dropna().unique()),
                               default=sorted(df.pathway_name.dropna().unique()))
+    ltype = st.selectbox("Learner type", ["All learner types"] + sorted(df.learner_type.dropna().unique()))
+    country = st.selectbox("Country", ["All countries"] + sorted(df.country.unique()))
+    orgs = sorted(o for o in df.organisation.unique() if o != INDIV)
+    org_choice = st.selectbox("Organisation", ["All learners", "Organisation learners only",
+                                               "Individual learners only"] + orgs)
     areas = st.multiselect("Main driver", [a for a in sorted(df.main_driver_area.unique()) if a],
                            default=[a for a in sorted(df.main_driver_area.unique()) if a])
     min_score = st.slider("Minimum risk score", 0.0, 1.0, 0.0, 0.01)
     max_silent = st.slider("Max days since last activity", 0, int(df.days_since_last_activity.max()),
                            int(df.days_since_last_activity.max()))
-    search = st.text_input("Find a learner ID")
+    search = st.text_input("Find a learner (ID, organisation or cohort)")
 
 view = df[df.risk_tier.isin(tiers) & df.confidence.isin(conf) & df.pathway_name.isin(pathways)
           & (df.risk_score >= min_score) & (df.days_since_last_activity <= max_silent)
           & (df.main_driver_area.isin(areas) | (df.main_driver_area == ""))]
+if ltype != "All learner types":
+    view = view[view.learner_type == ltype]
+if country != "All countries":
+    view = view[view.country == country]
+if org_choice == "Organisation learners only":
+    view = view[view.organisation != INDIV]
+elif org_choice == "Individual learners only":
+    view = view[view.organisation == INDIV]
+elif org_choice != "All learners":
+    view = view[view.organisation == org_choice]
 if search.strip():
-    view = view[view.learner_id.astype(str).str.contains(search.strip())]
+    q = search.strip()
+    hit = (view.learner_id.astype(str).str.contains(q, case=False, regex=False)
+           | view.organisation.str.contains(q, case=False, regex=False)
+           | view.cohort.str.contains(q, case=False, regex=False))
+    view = view[hit]
 view = view.sort_values("rank")
 if limit_to_capacity:
     view = view.head(capacity)
@@ -82,13 +106,22 @@ with tab_list:
                + ("The list below fits within capacity." if len(view) <= capacity
                   else f"The list below is {len(view) - capacity:,} learners over capacity - tighten the filters or "
                        "tick 'Show only the top learners that fit my capacity'."))
-    show = view[["rank", "learner_id", "pathway_name", "risk_score", "risk_tier", "confidence",
-                 "days_since_last_activity", "reason_1", "reason_2", "reason_3", "suggested_action"]]
+    if view.empty:
+        st.info("No learners match these filters. Tip: the Standard tier only holds learners labelled "
+                "'Not flagged on 1 Nov', so keep that option ticked under Confidence. You can also widen "
+                "the other filters or clear the learner ID search.")
+    show = view[["rank", "learner_id", "pathway_name", "organisation", "cohort", "country", "learner_type",
+                 "signup_date", "risk_score", "risk_tier", "confidence", "days_since_last_activity",
+                 "reason_1", "reason_2", "reason_3", "suggested_action", "last_mentor"]]
     st.dataframe(show, width="stretch", hide_index=True, height=520,
                  column_config={
                      "risk_score": st.column_config.ProgressColumn("Risk score", min_value=0, max_value=1, format="%.2f"),
                      "days_since_last_activity": st.column_config.NumberColumn("Days silent"),
-                     "pathway_name": "Pathway", "risk_tier": "Tier", "confidence": "Confidence",
+                     "pathway_name": "Pathway", "organisation": "Organisation", "cohort": "Cohort",
+                     "country": "Country", "learner_type": "Learner type",
+                     "signup_date": st.column_config.DateColumn("Signed up", format="YYYY-MM-DD"),
+                     "last_mentor": "Last mentor",
+                     "risk_tier": "Tier", "confidence": "Confidence",
                      "learner_id": "Learner ID", "rank": "Rank",
                      "reason_1": "Reason 1", "reason_2": "Reason 2", "reason_3": "Reason 3",
                      "suggested_action": "Suggested action"})
@@ -110,7 +143,10 @@ with tab_detail:
         c2.metric("Rank", f"{int(r['rank']):,} of {len(df):,}")
         c3.metric("Tier", r.risk_tier)
         c4.metric("Days since last activity", int(r.days_since_last_activity))
-        st.markdown(f"**Pathway:** {r.pathway_name}  \n**Confidence:** {r.confidence}")
+        st.markdown(f"**Pathway:** {r.pathway_name}  \n**Confidence:** {r.confidence}  \n"
+                    f"**Organisation:** {r.organisation}  \n**Cohort:** {r.cohort}  \n"
+                    f"**Country:** {r.country}  \n**Learner type:** {r.learner_type}  \n"
+                    f"**Signed up:** {r.signup_date:%d %b %Y}  \n**Last mentor:** {r.last_mentor}")
         if pd.notna(r.score_oct25):
             diff = r.risk_score - r.score_oct25
             if abs(diff) < 0.005:

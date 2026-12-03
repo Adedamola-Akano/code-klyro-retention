@@ -80,7 +80,7 @@ TABLES = {
                         "Scores on 25 Oct and 1 Nov side by side, with a confidence label. CSV only."),
     "at_risk_app_list": ("at_risk_app_list.parquet", OUT, "One row per active enrolment on 1 Nov 2026",
                          "09a_build_app_list.py", "enrollment_id",
-                         "The list used by the Streamlit app and for Power BI. Also saved as CSV."),
+                         "The list used by the Streamlit app and for Power BI. Also saved as CSV. Learner ID plus descriptive fields (organisation, cohort, country, learner type, signup date, last mentor); no learner names or emails."),
 }
 NOT_LOADED = {
     # file: (what one row is / who owns it, note)
@@ -237,6 +237,9 @@ D = {
     "pct_pathway_completed": "modules_completed divided by the number of modules in the pathway (0 to 1).",
     "modules_per_week": "modules_completed divided by weeks enrolled (at least 1 week).",
     "goal_attainment_7d": "Minutes studied in the last 7 days divided by the weekly hours goal in minutes (1 = goal met).",
+    "organisation": "Name of the learner's client organisation (fictional). Blank for individual learners.",
+    "cohort": "Name of the learner's client cohort. Blank for individual learners.",
+    "last_mentor": "Name and number of the mentor of the learner's most recent session. Blank if none. Mentor names repeat, so the number identifies the person. Not an assignment.",
     "proj_submissions": "Project submissions in this pathway before the snapshot date.",
     "proj_resubmissions": "Project submissions beyond the first for the same module (a resubmission follows a revision request).",
     "days_since_last_project": "Days since the last project submission in this pathway. Blank if none yet.",
@@ -350,9 +353,14 @@ CREATED_IN_CLEANING = {("activity", "pathway_id"), ("activity", "duration_missin
 CLEANED_FIELDS = set(CLEAN_NOTES) | {("activity", "ts"), ("projects", "ts")}
 
 
+LOOKUPS = {("at_risk_app_list", "organisation"), ("at_risk_app_list", "cohort"), ("at_risk_app_list", "last_mentor")}
+
+
 def basis_for(table, col):
     layer = TABLES[table][1]
     script = TABLES[table][3]
+    if (table, col) in LOOKUPS:
+        return f"Looked up from a source table (script {script.split('_')[0]})"
     if layer == SRC:
         if (table, col) in CREATED_IN_CLEANING:
             return f"Created by pipeline (script {script.split('_')[0]})"
@@ -657,6 +665,7 @@ def main(proc, model, raw, out):
     legend = [("Source field (meaning inferred from name and values)", "Comes straight from the platform data. Meaning guessed from the name and values - confirm."),
               ("Source field, cleaned", "From the platform data, changed by a cleaning rule (see Cleaning log)."),
               ("Carried over from a source table", "A source column copied into a derived table without change."),
+              ("Looked up from a source table (script number)", "A name or label copied from a reference table (organisation, cohort, mentor) by joining on its ID."),
               ("Created by pipeline (script number)", "Calculated by our scripts; the formula is in the description and in the code."),
               ("Model output (script number)", "Produced by the model or by rules applied to model output.")]
     for k, v in legend:
