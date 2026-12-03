@@ -64,6 +64,8 @@ with st.sidebar:
 
     st.header("Filters")
     tiers = st.multiselect("Risk tier", ["Priority", "Watch", "Standard"], default=["Priority"])
+    st.caption("Tiers follow capacity: Priority = top 10% by risk, Watch = next 10%, Standard = the rest. "
+               "A Standard learner can still have a high score.")
     conf_opts = sorted(df.confidence.unique())
     conf = st.multiselect("Confidence", conf_opts, default=conf_opts)
     pathways = st.multiselect("Pathway", sorted(df.pathway_name.dropna().unique()),
